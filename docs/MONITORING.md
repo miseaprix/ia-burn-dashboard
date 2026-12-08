@@ -367,8 +367,8 @@ de la base `opencode.db`. Le dossier est monté pour rendre son journal WAL
 accessible. Le collecteur hôte et Docker exécutent chacun leur propre lecture.
 
 ```bash
-./deploy.sh --port 4095 --profiles ~/.local/state/ia-burn/collector.json --check
-./deploy.sh --port 4095 --profiles ~/.local/state/ia-burn/collector.json
+./deploy.sh --port 4095 --check
+./deploy.sh --port 4095
 ```
 
 Si le fichier contient plusieurs dossiers pour un couple harnais et dataset,
@@ -378,12 +378,12 @@ alimentent la consommation et le secours Codex. Les quotas personnels utilisent
 le montage principal. Pour un couple absent du fichier, Docker reprend la
 configuration `.env` ou le chemin par défaut.
 
-Pour revenir aux montages précédents, redéployez sans `--profiles`. Le volume
+Pour revenir aux montages de `.env`, redéployez en ignorant `collector.json`. Le volume
 SQLite reste en place. Si vous avez aussi modifié la liste des sources du
 collecteur hôte, restaurez sa configuration sauvegardée et relancez le service.
 
 ```bash
-./deploy.sh --port 4095
+IA_BURN_PROFILES=none ./deploy.sh --port 4095
 ```
 
 ##### Préparation commune
@@ -403,8 +403,9 @@ utilisent le port `4095` et Node.js 24+ sur le poste qui exécute les harnais.
 
 ##### Collecteur commun sur le poste
 
-**Où.** Créez `~/.local/state/ia-burn/collector.json` sur le poste hôte. `~`
-désigne le dossier personnel du compte qui lance le collecteur. Le collecteur
+**Où.** Créez `collector.json` à la racine du dépôt IA Burn, à côté de `.env`.
+Git ignore ce fichier. L’état du collecteur, ses journaux et les captures restent
+dans `~/.local/state/ia-burn`. Le collecteur
 lit ce fichier et envoie les mesures au conteneur IA Burn via l’adresse HTTP
 `receiver`. Renseignez `receiver` et `since`, puis ajoutez les clés des harnais
 utilisés.
@@ -433,9 +434,15 @@ pour ajouter des profils entreprise, des captures Claude, OpenCode ou Paperclip.
 Depuis le dépôt, copiez le modèle. La commande préserve un fichier existant.
 
 ```bash
-umask 077
-mkdir -p -m 700 ~/.local/state/ia-burn
-cp -n examples/collector.example.json ~/.local/state/ia-burn/collector.json
+cp -n examples/collector.example.json collector.json
+```
+
+Pour une installation existante, déplacez l’ancien fichier, puis mettez à jour le
+service macOS. La position de lecture des captures est conservée.
+
+```bash
+mv -n ~/.local/state/ia-burn/collector.json collector.json
+node scripts/install-monitoring.mjs --apply
 ```
 
 Remplacez les chemins `/Users/alice/…` par vos chemins absolus, la date
@@ -448,7 +455,7 @@ Le déploiement Docker démarre le récepteur. Pour un premier essai du collecte
 exécutez cette commande au premier plan depuis le dépôt sur le poste hôte.
 
 ```bash
-node scripts/collect-model-requests.mjs ~/.local/state/ia-burn/collector.json
+node scripts/collect-model-requests.mjs
 ```
 
 Pour la collecte continue, configurez un service utilisateur. Sur macOS,

@@ -40,7 +40,7 @@ function FilePath({ children }) {
   return <code className="syntax-path">{children}</code>;
 }
 
-const collector = <>Poste hôte → <FilePath>~/.local/state/ia-burn/collector.json</FilePath></>;
+const collector = <>Dépôt IA Burn → <FilePath>collector.json</FilePath>, à côté de <FilePath>.env</FilePath></>;
 const paperclipVariables = <strong>Paperclip → Agents → votre agent → Secrets &amp; variables → Environment variables</strong>;
 const openCodeSources = `{
   "openCodeDb": "/Users/alice/.local/share/opencode/opencode.db",
@@ -82,9 +82,9 @@ export default function MonitoringSetup() {
       <p>Si les hooks Burn d’un profil pointent vers un autre clone, ajoutez <SyntaxCode>--replace-hooks</SyntaxCode> pour préparer leur migration. Le script sauvegarde les fichiers modifiés. Après une migration Codex, approuvez les nouvelles commandes dans <code>/hooks</code>.</p>
       <h3>Partager les profils avec Docker</h3>
       <p>Après avoir renseigné <FilePath>collector.json</FilePath>, vérifiez les montages. Relancez la commande sans <SyntaxCode>--check</SyntaxCode> pour les activer. Docker continue à lire les journaux si le collecteur hôte est arrêté.</p>
-      <Code>./deploy.sh --port 4095 --profiles ~/.local/state/ia-burn/collector.json --check</Code>
+      <Code>./deploy.sh --port 4095 --check</Code>
       <p>Pour revenir aux montages définis dans <FilePath>.env</FilePath>, redéployez avec la commande suivante.</p>
-      <Code>./deploy.sh --port 4095</Code>
+      <Code>IA_BURN_PROFILES=none ./deploy.sh --port 4095</Code>
       <h3>Configuration manuelle</h3>
       <ol className="setup-steps">
         <Step title="Activer la réception des métriques" location={<>Dépôt IA Burn → fichier <FilePath>.env</FilePath></>}>
@@ -93,17 +93,15 @@ export default function MonitoringSetup() {
           <Code>./deploy.sh --port 4095</Code>
         </Step>
         <Step title="Créer la configuration du collecteur" location={collector}>
-          <p><code>~</code> désigne le dossier personnel du compte qui lance le collecteur sur le poste hôte. Le collecteur lit ce fichier et envoie les mesures au conteneur IA Burn via l’adresse HTTP <code>receiver</code>.</p>
+          <p>Git ignore ce fichier. Le collecteur lit ce fichier et envoie les mesures au conteneur IA Burn via l’adresse HTTP <code>receiver</code>.</p>
           <p>Depuis le dépôt, copiez le modèle Claude Code et Codex. La commande préserve un fichier existant. Le modèle <FilePath>examples/collector.full.example.json</FilePath> couvre aussi les profils entreprise, les captures, OpenCode et Paperclip.</p>
-          <Code>{`umask 077
-mkdir -p -m 700 ~/.local/state/ia-burn
-cp -n examples/collector.example.json ~/.local/state/ia-burn/collector.json`}</Code>
+          <Code>cp -n examples/collector.example.json collector.json</Code>
           <p>Adaptez les chemins absolus à votre compte, la date <code>since</code> au début de collecte souhaité et le port de <code>receiver</code> à votre instance IA Burn.</p>
         </Step>
         <Step title="Démarrer la collecte en continu" location="Terminal du poste qui exécute les agents → dépôt IA Burn">
           <p>Le déploiement Docker démarre le récepteur. Pour démarrer le collecteur à la connexion, configurez une fois un service utilisateur sur le poste hôte, par exemple <code>launchd</code> sur macOS. Relancez le service après toute modification de <FilePath>collector.json</FilePath>.</p>
           <p>Pour un premier essai, vous pouvez lancer la commande au premier plan depuis le dépôt avec Node.js 24 ou plus récent. Si le service tourne déjà, il assure la collecte.</p>
-          <Code>node scripts/collect-model-requests.mjs ~/.local/state/ia-burn/collector.json</Code>
+          <Code>node scripts/collect-model-requests.mjs</Code>
         </Step>
       </ol>
     </details>

@@ -3,6 +3,9 @@ dist/
 .env
 *.log
 
+# Host profiles read by deploy.sh and the collector (model: examples/collector.example.json).
+/collector.json
+
 backend/state/
 *.oci.tar
 /.idea/

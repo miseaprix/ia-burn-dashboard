@@ -38,9 +38,9 @@ file or `.env`; Compose parses the configuration.
 
 ```mermaid
 flowchart TD
-  A["deploy.sh"] --> B{"Option --profiles ?"}
-  B -->|Avec| C["Lire les profils de collector.json"]
-  B -->|Sans| D["Lire .env et les valeurs par défaut"]
+  A["deploy.sh"] --> B{"collector.json présent<br/>ou option --profiles ?"}
+  B -->|Oui| C["Lire les profils de collector.json"]
+  B -->|Non| D["Lire .env et les valeurs par défaut"]
   C --> E["Valider les montages Docker"]
   D --> E
   E --> F{"Option --check ?"}
@@ -48,7 +48,10 @@ flowchart TD
   F -->|Sans| H["Démarrer IA Burn avec son volume d’historique"]
 ```
 
-Les montages peuvent être dérivés du fichier du collecteur avec `--profiles`.
+`deploy.sh` lit automatiquement `collector.json` à la racine du projet, à côté de
+`.env`. `--profiles FICHIER` ou la variable de shell `IA_BURN_PROFILES` désigne un
+autre fichier ; `IA_BURN_PROFILES=none` l’ignore. L’ancien emplacement
+`~/.local/state/ia-burn/collector.json` reste lu si le projet n’a pas ce fichier.
 Pour préparer ce fichier, utilisez le [modèle de départ](../examples/collector.example.json)
 ou l’[exemple complet](../examples/collector.full.example.json).
 Le guide Monitoring décrit le choix du dossier principal, l’aperçu et le retour

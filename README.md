@@ -95,7 +95,15 @@ observé. Leur disponibilité dépend du harnais et des sources activées. Le gu
 détaille les réglages de Claude Code, Codex et OpenCode 2, ainsi que leur
 couverture lorsqu’ils sont lancés par Paperclip.
 
-Pour créer `collector.json`, partez du [modèle Claude Code et Codex](examples/collector.example.json)
+Pour lire plusieurs profils (par exemple `~/.claude` et `~/.claude-client`), créez
+`collector.json` **à la racine du projet, à côté de `.env`**, adaptez ses chemins, puis
+relancez `./deploy.sh`. Sans ce fichier, Burn lit `~/.claude` et `~/.codex`.
+
+```bash
+cp -n examples/collector.example.json collector.json
+```
+
+Git ignore ce fichier. Partez du [modèle Claude Code et Codex](examples/collector.example.json)
 ou de l’[exemple complet](examples/collector.full.example.json) avec profils entreprise,
 captures, OpenCode et Paperclip.
 

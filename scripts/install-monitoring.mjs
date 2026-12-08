@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { installClaudeMonitor, stableNodePath } from './install-claude-monitor.mjs';
+import { collectorConfigPath, stateDirectory } from './lib/collector-config.mjs';
 
 const label = 'local.ia-burn.model-collector';
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -83,8 +84,8 @@ function run(options) {
   if (Number(process.versions.node.split('.')[0]) < 24) throw new Error('Node.js 24 ou plus récent est requis.');
 
   const home = homedir();
-  const stateDir = path.join(home, '.local/state/ia-burn');
-  const configPath = path.join(stateDir, 'collector.json');
+  const stateDir = stateDirectory(home);
+  const configPath = collectorConfigPath(root, home);
   const plistPath = path.join(home, 'Library/LaunchAgents', label + '.plist');
   const envPath = path.join(root, '.env');
   const previousConfig = readFile(configPath);
@@ -214,10 +215,19 @@ function run(options) {
   const loaded = spawnSync('/bin/launchctl', ['print', target], { stdio: 'ignore' }).status === 0;
   if (!loaded || serviceChanged || configChanged) log('Modifie', `${loaded ? 'Redémarrage' : 'Chargement'} dans launchd · ${label}`);
   if (loaded && serviceChanged) execFileSync('/bin/launchctl', ['bootout', target]);
-  if (!loaded || serviceChanged) execFileSync('/bin/launchctl', ['bootstrap', domain, plistPath]);
+  if (!loaded || serviceChanged) bootstrap(domain, plistPath);
   else if (configChanged) execFileSync('/bin/launchctl', ['kickstart', '-k', target]);
   log('OK', `Collecteur chargé dans launchd · ${label}`);
   if (codexProfiles.length) log('OK', 'Approuvez les hooks Burn avec /hooks dans le CLI Codex.');
+}
+
+// bootout returns before launchd has removed the old service; bootstrap fails with error 5 until then.
+function bootstrap(domain, plistPath) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (spawnSync('/bin/launchctl', ['bootstrap', domain, plistPath], { stdio: 'ignore' }).status === 0) return;
+    execFileSync('/bin/sleep', ['0.5']);
+  }
+  execFileSync('/bin/launchctl', ['bootstrap', domain, plistPath]);
 }
 
 function isPrivateDirectory(directory) {

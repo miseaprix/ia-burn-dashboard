@@ -1,11 +1,12 @@
 import { glob, lstat, mkdir, open, readFile, realpath, rename, unlink, writeFile } from 'node:fs/promises';
-import { homedir, hostname } from 'node:os';
+import { hostname } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { normalizeModelRequest } from '../backend/src/domain/model-request.js';
 import { anthropicUsage, claudeContext } from './claude-request-context.mjs';
 import { codexRequests, fileWithin, openCodeRequests, records } from './import-model-requests.mjs';
+import { collectorConfigPath, collectorStatePath } from './lib/collector-config.mjs';
 
 const oneMinute = 60_000;
 const local = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -267,8 +268,8 @@ export async function runCollector(config, stateFile) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const configFile = process.argv[2] || path.join(homedir(), '.local/state/ia-burn/collector.json');
-  const stateFile = path.join(path.dirname(configFile), 'collector-state.json');
+  const configFile = process.argv[2] || collectorConfigPath();
+  const stateFile = collectorStatePath(configFile);
   try {
     process.umask(0o077);
     await mkdir(path.dirname(stateFile), { recursive: true, mode: 0o700 });
