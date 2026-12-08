@@ -98,6 +98,14 @@ test('imports a request idempotently and compares the same task across harnesses
     assert.equal((await send(transcript)).json().duplicate, false);
     assert.equal((await send(capture)).json().enriched, true);
     assert.equal((await send(transcript)).json().duplicate, true);
+    // Same call dated differently: minutes after its capture, or in a sub-agent transcript.
+    const late = { ...transcript, timestamp: '2026-11-07T15:18:00Z' };
+    assert.equal((await send(late)).json().duplicate, true);
+    assert.equal((await send({ ...late, usage: { ...late.usage, input: 124 } })).statusCode, 400);
+    const report = { ...transcript, id: 'claude-subagent' };
+    assert.equal((await send(report)).json().duplicate, false);
+    assert.equal((await send({ ...report, timestamp: '2026-11-07T15:00:14Z' })).json().duplicate, true);
+    assert.equal((await send({ ...report, timestamp: '2026-11-07T15:00:14Z', model: 'other' })).statusCode, 400);
     const query = new URLSearchParams({ source: JSON.stringify(['claude','personal','test']), id: 'session' });
     const result = await app.inject({ url: `${url}?${query}`, headers });
     assert.equal(result.statusCode, 200);
@@ -133,7 +141,7 @@ test('imports a request idempotently and compares the same task across harnesses
     assert.equal(all.json().sessions.find(session => session.id === 'history').modelRequestCount, 0);
     const measured = await app.inject({ url: '/api/monitor?modelOnly=1', headers });
     assert.equal(measured.json().summary.sessions, 3);
-    assert.deepEqual(measured.json().sessions.map(session => session.modelRequestCount), [1, 1, 1]);
+    assert.deepEqual(measured.json().sessions.map(session => session.modelRequestCount).sort(), [1, 1, 2]);
   } finally {
     await app.close();
     closeStateStores();

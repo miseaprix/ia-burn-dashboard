@@ -1,11 +1,18 @@
 import { normalizeModelRequest } from '../domain/model-request.js';
 import { claudeCostFromTokens, codexModelCost } from '../domain/pricing.js';
 
+const sameUsage = (a, b) => a.usage.input != null && JSON.stringify(a.usage) === JSON.stringify(b.usage);
+
+// Claude Code writes a sub-agent call to two transcripts, dated a few seconds apart. The first one wins.
+const sameClaudeReport = (a, b) => a.harness === 'claude' && a.captureSource === 'provider-report' && sameUsage(a, b) &&
+  JSON.stringify({ ...a, timestamp: null }) === JSON.stringify({ ...b, timestamp: null });
+
+// Captures can be dated minutes after the transcript: identical counters then identify the call.
 function mergeClaudeEvidence(capture, report) {
   if (capture.harness !== 'claude' || capture.captureSource !== 'claude-capture' ||
       report.harness !== 'claude' || report.captureSource !== 'provider-report' ||
       capture.granularity !== report.granularity ||
-      Math.abs(Date.parse(capture.timestamp) - Date.parse(report.timestamp)) > 120_000) return null;
+      Math.abs(Date.parse(capture.timestamp) - Date.parse(report.timestamp)) > 120_000 && !sameUsage(capture, report)) return null;
   const merge = (left, right, keys) => Object.fromEntries(keys.map(key => {
     if (left[key] != null && right[key] != null && left[key] !== right[key]) throw new Error('Conflicting request');
     return [key, left[key] ?? right[key]];
@@ -32,7 +39,8 @@ export function ingestModelRequest(db, body) {
         .get(source, request.sessionId, request.id);
       if (old.payload !== payload) {
         const previous = JSON.parse(old.payload);
-        const merged = mergeClaudeEvidence(request, previous) ?? mergeClaudeEvidence(previous, request);
+        const merged = sameClaudeReport(previous, request) ? previous
+          : mergeClaudeEvidence(request, previous) ?? mergeClaudeEvidence(previous, request);
         const codexEnrichment = request.captureSource === 'codex-log' && request.context?.length && previous.context === null &&
           JSON.stringify({ ...request, context: null }) === old.payload;
         if (!merged && !codexEnrichment) throw new Error('Conflicting request');
