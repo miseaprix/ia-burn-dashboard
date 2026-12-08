@@ -240,7 +240,7 @@ export async function runCollector(config, stateFile) {
     for (const source of config.claudeLogs ?? [])
       await guarded(source.directory, () => fromLogs(source, 'projects/**/*.jsonl', claudeTranscriptRequests, oneMinute));
     for (const source of config.codexLogs ?? [])
-      await guarded(source.directory, () => fromLogs(source, '{sessions,archived_sessions}/**/*.jsonl',
+      await guarded(source.directory, () => fromLogs(source, '{sessions,archived_sessions}/**/*.{jsonl,jsonl.zst}',
         file => codexRequests({ 'codex-log': file })));
     if (config.openCodeDb) await guarded(config.openCodeDb, async () => {
       const wal = await lstat(config.openCodeDb + '-wal').catch(error => {

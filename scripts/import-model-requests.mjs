@@ -1,12 +1,11 @@
-import { createReadStream } from 'node:fs';
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { normalizeModelRequest } from '../backend/src/domain/model-request.js';
+import { logLines } from '../backend/src/storage/log-lines.js';
 import { anthropicUsage, claudeContext } from './claude-request-context.mjs';
 import { codexLogContext } from './codex-log-context.mjs';
 
@@ -24,14 +23,11 @@ export async function fileWithin(root, filename, limit = maxBytes) {
   return file;
 }
 export async function* records(file) {
-  const stream = createReadStream(file);
-  try {
-    for await (const line of createInterface({ input: stream, crlfDelay: Infinity })) {
-      if (!line.trim()) continue;
-      try { yield JSON.parse(line); } catch { /* An active writer may have left a partial line. */ }
-    }
-  } finally {
-    stream.destroy();
+  for await (const line of logLines(file)) {
+    if (!line.trim()) continue;
+    let row;
+    try { row = JSON.parse(line); } catch { continue; /* An active writer may have left a partial line. */ }
+    yield row;
   }
 }
 

@@ -10,13 +10,14 @@ import { stateStore } from '../storage/state-store.js';
 // report}.rs, adapter/all/summary.rs):
 //   - Claude: <CLAUDE_CONFIG_DIR>/projects/**/*.jsonl, usage blocks under
 //     `message.usage`, de-duplicated by (message.id, requestId).
-//   - Codex: <CODEX_HOME>/{sessions,archived_sessions}/**/*.jsonl, `token_count`
-//     events, de-duplicated by (timestamp, model, token counts).
+//   - Codex: <CODEX_HOME>/{sessions,archived_sessions}/**/*.jsonl[.zst],
+//     `token_count` events, de-duplicated by (timestamp, model, token counts).
 //   - Days are bucketed in the process' LOCAL timezone (TZ env), as agent-burn does.
 
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { ParsedFileCache } from '../storage/file-cache.js';
+import { logLines } from '../storage/log-lines.js';
 const claudeFileCache = new ParsedFileCache(
   `claude-v1-${process.env.TZ || 'UTC'}`,
 );
@@ -58,6 +59,7 @@ async function collectFiles(dir, ext, out = []) {
 // Read a file as lines; unreadable files yield [].
 async function readLines(file) {
   try {
+    if (file.endsWith('.zst')) return await Array.fromAsync(logLines(file));
     return (await readFile(file, 'utf8')).split('\n');
   } catch {
     return [];
@@ -529,16 +531,19 @@ async function loadCodexRows(codexHomes) {
       sources.push({ dir: home, scope: home });
   }
 
-  // A file seen in sessions/ shadows the same relative path in archived_sessions/.
+  // A file seen in sessions/ shadows the same relative path in archived_sessions/,
+  // and a plain log shadows its compressed copy.
   const seenFiles = new Set();
   const files = [];
   const seenDirs = new Set();
   for (const source of sources) {
     if (seenDirs.has(source.dir)) continue;
     seenDirs.add(source.dir);
-    const found = (await collectFiles(source.dir, '.jsonl')).sort();
+    const found = await collectFiles(source.dir, '.jsonl');
+    await collectFiles(source.dir, '.jsonl.zst', found);
+    found.sort();
     for (const file of found) {
-      const key = `${source.scope}\0${path.relative(source.dir, file)}`;
+      const key = `${source.scope}\0${path.relative(source.dir, file).replace(/\.zst$/, '')}`;
       if (seenFiles.has(key)) continue;
       seenFiles.add(key);
       files.push(file);

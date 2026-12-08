@@ -33,7 +33,7 @@ export function profileLabel(root, env = process.env) {
 async function hasJsonl(dir) {
   let entries;
   try { entries = await readdir(dir, { withFileTypes: true }); } catch { return false; }
-  if (entries.some(e => e.isFile() && e.name.endsWith('.jsonl'))) return true;
+  if (entries.some(e => e.isFile() && /\.jsonl(\.zst)?$/.test(e.name))) return true;
   for (const e of entries) if (e.isDirectory() && await hasJsonl(path.join(dir, e.name))) return true;
   return false;
 }
